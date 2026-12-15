@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { BUSINESS_LINES, isRetailLine } from "@/lib/catalog";
+import { PORTAL_COOKIE, portalToken } from "@/lib/portal-auth";
 import { chooseQuote, createBusinessRequest, createRetailRequest, declineRequest, submitQuotes } from "@/lib/queries";
 
 export async function setLang(form: FormData) {
@@ -92,6 +93,25 @@ export async function submitQuoteAction(form: FormData) {
   await submitQuotes(insurer, ref, quotes, Number(form.get("valid_days")) || 30);
   revalidatePath(`/insurer/${insurer}`);
   redirect(`/insurer/${insurer}/${ref}?sent=1`);
+}
+
+export async function portalSignIn(form: FormData) {
+  const next = str(form, "next");
+  const safeNext = next.startsWith("/insurer") ? next : "/insurer";
+  const password = process.env.PORTAL_PASSWORD;
+  if (password && str(form, "password") !== password) {
+    redirect(`/portal-login?error=1&next=${encodeURIComponent(safeNext)}`);
+  }
+  if (password) {
+    (await cookies()).set(PORTAL_COOKIE, await portalToken(password), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+  }
+  redirect(safeNext);
 }
 
 export async function declineAction(form: FormData) {

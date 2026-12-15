@@ -52,7 +52,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href="/insurers#how-we-compare" className="hover:text-teal">
               {lang === "am" ? "እንዴት እናወዳድራለን" : "How we compare"}
             </Link>
-            <Link href="/insurer" className="hover:text-teal">
+            <Link href="/insurer" prefetch={false} className="hover:text-teal">
               {t("navPortal", lang)}
             </Link>
           </div>
