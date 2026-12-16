@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Noto_Sans_Ethiopic, Source_Sans_3 } from "next/font/google";
 import { getLang, t } from "@/lib/i18n";
 import { NavTabs } from "@/components/NavTabs";
+import { Assistant, AssistantToggle } from "@/components/Assistant";
 import { Icon } from "@/components/ui";
 import { findRequest, setLang } from "./actions";
 import "./globals.css";
@@ -30,59 +31,61 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={lang}>
       <body className={`${latin.variable} ${ethiopic.variable} min-h-screen antialiased`}>
-        <header className="sticky top-0 z-20 bg-card shadow-[0_2px_3px_rgba(0,0,0,0.08)]">
+        <header className="sticky top-0 z-20 bg-card shadow-[0_2px_3px_rgba(0,0,0,0.1)]">
           {/* Global header */}
-          <div className="border-b border-line">
-            <div className="mx-auto flex h-12 max-w-7xl items-center gap-4 px-4">
-              <Link href="/" className="flex shrink-0 items-center gap-2">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded bg-brand text-white">
-                  <Icon name="shield" className="h-5 w-5" />
-                </span>
-                <span className="text-[17px] font-bold">
-                  Gasha <span className="font-semibold text-brand">ጋሻ</span>
-                </span>
-              </Link>
-              <form action={findRequest} className="mx-auto hidden w-full max-w-md md:block">
-                <label className="relative block">
-                  <span className="sr-only">{t("navTrack", lang)}</span>
-                  <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-faint" />
-                  <input name="ref" required placeholder={am ? "የጥያቄ ቁጥር ይፈልጉ፣ ለምሳሌ G-AB3CD7E" : "Search a request number, e.g. G-AB3CD7E"} className="bg-canvas! pl-9!" />
-                </label>
-              </form>
-              <form action={setLang} className="ml-auto md:ml-0">
+          <div className="flex h-12 items-center gap-4 border-b border-line px-4">
+            <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="Gasha home">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-brand text-white">
+                <Icon name="shield" className="h-[18px] w-[18px]" />
+              </span>
+            </Link>
+            <form action={findRequest} className="mx-auto hidden w-full max-w-xl md:block">
+              <label className="relative block">
+                <span className="sr-only">{t("navTrack", lang)}</span>
+                <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-faint" />
+                <input name="ref" required placeholder={am ? "የጥያቄ ቁጥር ይፈልጉ…" : "Search request numbers…"} className="h-8! py-0! pl-9!" />
+              </label>
+            </form>
+            <div className="ml-auto flex items-center gap-1 md:ml-0">
+              <AssistantToggle label={am ? "የጋሻ ረዳት" : "Gasha Assistant"} />
+              <form action={setLang}>
                 <input type="hidden" name="lang" value={am ? "en" : "am"} />
-                <button className="btn h-8! px-3! text-sm">
-                  <Icon name="globe" className="h-4 w-4" />
-                  {am ? "English" : "አማርኛ"}
+                <button className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold text-ink-soft hover:bg-canvas hover:text-brand" title={am ? "Switch to English" : "ወደ አማርኛ ቀይር"}>
+                  <Icon name="globe" className="h-[18px] w-[18px]" />
+                  {am ? "EN" : "አማ"}
                 </button>
               </form>
             </div>
           </div>
           {/* App navigation */}
-          <div className="mx-auto flex max-w-7xl items-center gap-4 px-4">
-            <span className="hidden shrink-0 text-[15px] font-bold lg:block">{am ? "የመድን ገበያ" : "Insurance Marketplace"}</span>
+          <div className="flex h-10 items-center gap-3 pl-3">
+            <span className="flex shrink-0 items-center gap-2.5 pr-3">
+              <Icon name="grid" className="h-5 w-5 text-ink-soft" />
+              <span className="text-[17px] font-bold">Gasha</span>
+            </span>
             <NavTabs tabs={tabs} />
           </div>
         </header>
 
-        <div className="border-b border-warning/30 bg-warning-soft">
-          <p className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-1.5 text-[13px] text-ink">
-            <Icon name="alert" className="h-4 w-4 shrink-0 text-warning" />
-            {t("demo", lang)}
-          </p>
+        <div className="flex items-start">
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-2 border-b border-warning/30 bg-warning-soft px-4 py-1.5 text-[13px] text-ink">
+              <Icon name="alert" className="h-4 w-4 shrink-0 text-warning" />
+              {t("demo", lang)}
+            </p>
+            <main className="grid gap-3 px-3 py-3 sm:px-4">{children}</main>
+            <footer className="flex flex-wrap gap-x-6 gap-y-1 px-4 pt-2 pb-8 text-[13px] text-ink-soft">
+              <span>© 2026 Gasha</span>
+              <Link href="/insurers#how-we-compare" className="hover:text-brand">
+                {am ? "እንዴት እናወዳድራለን" : "How we compare"}
+              </Link>
+              <Link href="/insurer" prefetch={false} className="hover:text-brand">
+                {t("navPortal", lang)}
+              </Link>
+            </footer>
+          </div>
+          <Assistant lang={lang} />
         </div>
-
-        <main className="mx-auto grid max-w-7xl gap-4 px-4 py-4">{children}</main>
-
-        <footer className="mx-auto flex max-w-7xl flex-wrap gap-x-6 gap-y-1 px-4 pt-2 pb-8 text-[13px] text-ink-soft">
-          <span>© 2026 Gasha</span>
-          <Link href="/insurers#how-we-compare" className="hover:text-brand">
-            {am ? "እንዴት እናወዳድራለን" : "How we compare"}
-          </Link>
-          <Link href="/insurer" prefetch={false} className="hover:text-brand">
-            {t("navPortal", lang)}
-          </Link>
-        </footer>
       </body>
     </html>
   );

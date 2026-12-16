@@ -48,6 +48,19 @@ const ICONS = {
       <path d="M2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.5 3.5 5.2" />
     </>
   ),
+  grid: (
+    <>
+      {[5, 12, 19].flatMap((y) => [5, 12, 19].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.6" fill="currentColor" stroke="none" />))}
+    </>
+  ),
+  help: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.5h.01" />
+    </>
+  ),
+  chat: <path d="M4 5h16v11H9l-5 4z" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
   clock: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -105,18 +118,53 @@ export function PageHeader({
   children?: React.ReactNode;
 }) {
   return (
-    <header className="rounded border border-line bg-card shadow-sm">
-      <div className="flex flex-wrap items-start gap-x-4 gap-y-3 p-4">
-        <IconTile name={icon} color={color} />
+    <header className="rounded border border-line bg-[#f7f9fb] shadow-[0_2px_2px_rgba(0,0,0,0.08)]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3">
+        <IconTile name={icon} color={color} size="sm" />
         <div className="min-w-0 flex-1">
-          <p className="text-xs text-ink-soft">{eyebrow}</p>
-          <h1 className="text-xl leading-tight font-bold">{title}</h1>
-          {description && <p className="mt-1 max-w-3xl text-ink-soft">{description}</p>}
+          <p className="text-[12px] leading-tight text-ink-soft">{eyebrow}</p>
+          <h1 className="text-lg leading-tight font-bold">{title}</h1>
         </div>
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      {children && <div className="border-t border-line px-4 py-3">{children}</div>}
+      {description && <p className="max-w-4xl px-4 pb-3 text-ink-soft">{description}</p>}
+      {children && <div className="border-t border-line bg-card px-4 py-3">{children}</div>}
     </header>
+  );
+}
+
+// Neutral buttons joined into one control, as in record-page action bars.
+export function ButtonGroup({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="inline-flex overflow-hidden rounded border border-line-strong bg-card [&>*]:h-8 [&>*]:rounded-none [&>*]:border-0 [&>*+*]:border-l [&>*+*]:border-line-strong">
+      {children}
+    </div>
+  );
+}
+
+// Record details: label above value, a rule under each field, two columns.
+export function FieldGrid({ fields }: { fields: { label: string; value: React.ReactNode; wide?: boolean }[] }) {
+  return (
+    <dl className="grid gap-x-8 sm:grid-cols-2">
+      {fields.map((f) => (
+        <div key={f.label} className={`min-w-0 border-b border-line py-2 ${f.wide ? "sm:col-span-2" : ""}`}>
+          <dt className="text-[12px] text-ink-soft">{f.label}</dt>
+          <dd className="min-h-5 break-words">{f.value ?? "—"}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+// Grey section bar inside a card, like an expandable section header.
+export function SectionBar({ children }: { children: React.ReactNode }) {
+  return (
+    <h3 className="flex items-center gap-2 rounded bg-[#f1f3f6] px-3 py-1.5 text-[13px] font-bold">
+      <svg viewBox="0 0 24 24" className="h-3 w-3 text-ink-soft" aria-hidden="true">
+        <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {children}
+    </h3>
   );
 }
 

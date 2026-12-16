@@ -71,7 +71,7 @@ export function ComparisonTable({ features, products, lang }: { features: Featur
           <tr className="bg-brand-soft/50">
             <td className="sticky left-0 z-10 bg-[#f1f6fd] font-bold">{t("yearlyPremium", lang)}</td>
             {products.map((p) => (
-              <td key={p.id} className="tabular border-l border-line text-[17px] font-bold text-navy">
+              <td key={p.id} className="tabular border-l border-line text-[17px] font-bold whitespace-nowrap text-navy">
                 {birr(p.premium, lang)}
               </td>
             ))}

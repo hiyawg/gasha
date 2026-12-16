@@ -9,7 +9,7 @@
   --color-ink: #181b20;
   --color-ink-soft: #5c6470;
   --color-ink-faint: #8a919c;
-  --color-canvas: #f1f3f6;
+  --color-canvas: #eef2f7;
   --color-card: #ffffff;
   --color-line: #e1e4e8;
   --color-line-strong: #c6cbd2;
@@ -27,7 +27,8 @@
 }
 
 body {
-  background: var(--color-canvas);
+  /* A blue band at the top of the page fading into the grey-blue canvas. */
+  background: linear-gradient(180deg, #a3bcdc 0, #b4c9e3 260px, #d6e1ee 420px, var(--color-canvas) 640px) no-repeat, var(--color-canvas);
   color: var(--color-ink);
   font-size: 14px;
   line-height: 1.5;

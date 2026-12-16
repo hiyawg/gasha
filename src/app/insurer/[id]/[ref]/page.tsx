@@ -5,7 +5,7 @@ import { birr, dateTime } from "@/lib/format";
 import { getLang } from "@/lib/i18n";
 import { getRequest, markViewed } from "@/lib/queries";
 import { declineAction, submitQuoteAction } from "@/app/actions";
-import { Alert, Badge, Card, Highlights, PageHeader } from "@/components/ui";
+import { Alert, Badge, ButtonGroup, Card, FieldGrid, Highlights, PageHeader, SectionBar } from "@/components/ui";
 
 export default async function InsurerRequest({ params, searchParams }: { params: Promise<{ id: string; ref: string }>; searchParams: Promise<{ sent?: string }> }) {
   const { id, ref } = await params;
@@ -50,6 +50,14 @@ export default async function InsurerRequest({ params, searchParams }: { params:
           <>
             {request.kind === "business" && <Badge tone="inverse">Business</Badge>}
             {request.is_sample && <Badge>Sample</Badge>}
+            <ButtonGroup>
+              <Link href={`/insurer/${id}`} prefetch={false} className="btn">
+                Inbox
+              </Link>
+              <Link href={`/track/${request.ref}`} className="btn">
+                Customer&apos;s view
+              </Link>
+            </ButtonGroup>
           </>
         }
       >
@@ -73,8 +81,8 @@ export default async function InsurerRequest({ params, searchParams }: { params:
         />
       </PageHeader>
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
-        <form action={submitQuoteAction} className="grid min-w-0 gap-4 lg:col-span-2">
+      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <form action={submitQuoteAction} className="grid min-w-0 gap-3">
           <input type="hidden" name="insurer" value={id} />
           <input type="hidden" name="ref" value={request.ref} />
           {items.map((item) => {
@@ -132,8 +140,21 @@ export default async function InsurerRequest({ params, searchParams }: { params:
         </form>
 
         <div className="grid content-start gap-4">
-          <Card title="Your reply time counts" icon="clock" color="navy">
-            <p className="text-ink-soft">Reply rate, on-time rate and typical reply time are published on the insurer scorecard that customers see.</p>
+          <Card title="Details" icon="list" color="navy">
+            <FieldGrid
+              fields={[
+                ...(request.company ? [{ label: "Company", value: request.company }] : []),
+                { label: request.company ? "Contact person" : "Customer", value: request.customer_name },
+                { label: "Phone", value: request.phone },
+                ...(request.email ? [{ label: "Email", value: request.email }] : []),
+                { label: "City", value: request.city },
+                { label: "Your status", value: me.status === "sent" ? "New" : me.status[0].toUpperCase() + me.status.slice(1) },
+              ].map((f) => ({ ...f, wide: true }))}
+            />
+            <div className="mt-4">
+              <SectionBar>Your reply time counts</SectionBar>
+              <p className="mt-2 text-ink-soft">Reply rate, on-time rate and typical reply time are published on the insurer scorecard that customers see.</p>
+            </div>
           </Card>
           {me.status !== "quoted" && me.status !== "declined" && (
             <Card title="Can't quote?" icon="alert" color="rose">

@@ -4,7 +4,8 @@ import { birr, dateTime } from "@/lib/format";
 import { getLang, t } from "@/lib/i18n";
 import { getRequest } from "@/lib/queries";
 import { chooseQuoteAction } from "@/app/actions";
-import { Alert, Badge, Card, Highlights, Icon, PageHeader, Path, type BadgeTone } from "@/components/ui";
+import Link from "next/link";
+import { Alert, Badge, ButtonGroup, Card, FieldGrid, Highlights, Icon, PageHeader, Path, SectionBar, type BadgeTone } from "@/components/ui";
 
 const statusTone: Record<string, BadgeTone> = { sent: "neutral", viewed: "warning", quoted: "success", declined: "error" };
 
@@ -40,7 +41,19 @@ export default async function TrackPage({ params, searchParams }: { params: Prom
         eyebrow={`${am ? "የዋጋ ጥያቄ" : "Quote request"} · ${request.ref}`}
         title={items.map((i) => lineName(i.line, lang)).join(" · ")}
         description={request.company ?? undefined}
-        actions={request.kind === "business" ? <Badge tone="inverse">{am ? "ድርጅት" : "Business"}</Badge> : undefined}
+        actions={
+          <>
+            {request.kind === "business" && <Badge tone="inverse">{am ? "ድርጅት" : "Business"}</Badge>}
+            <ButtonGroup>
+              <Link href={request.kind === "business" ? "/business" : `/compare/${items[0]?.line === "health" ? "health" : "motor"}`} className="btn">
+                {am ? "እንደገና አወዳድር" : "Compare again"}
+              </Link>
+              <Link href="/track" className="btn">
+                {am ? "ሌላ ጥያቄ" : "Find another"}
+              </Link>
+            </ButtonGroup>
+          </>
+        }
       >
         <Highlights
           items={[
@@ -67,8 +80,8 @@ export default async function TrackPage({ params, searchParams }: { params: Prom
         </div>
       </Card>
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
-        <div className="grid min-w-0 gap-4 lg:col-span-2">
+      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid min-w-0 gap-3">
           {request.chosen_quote_id && (
             <Alert tone="info" title={am ? "ቀጣይ ደረጃ" : "What happens next"}>
               {am
@@ -95,7 +108,7 @@ export default async function TrackPage({ params, searchParams }: { params: Prom
                   </div>
                 ) : (
                   <div className="overflow-x-auto border-t border-line">
-                    <table className="data-table min-w-[760px]">
+                    <table className="data-table min-w-[680px]">
                       <thead>
                         <tr>
                           <th>{am ? "ድርጅት" : "Insurer"}</th>
@@ -147,10 +160,26 @@ export default async function TrackPage({ params, searchParams }: { params: Prom
               </Card>
             );
           })}
+          <Card title={am ? "ዝርዝሮች" : "Details"} icon="list">
+            <FieldGrid
+              fields={[
+                { label: t("ref", lang), value: request.ref },
+                { label: am ? "ዓይነት" : "Type", value: request.kind === "business" ? (am ? "ድርጅት" : "Business") : am ? "ግለሰብ" : "Individual" },
+                ...(request.company ? [{ label: am ? "ድርጅት" : "Company", value: request.company }] : []),
+                { label: am ? "ስም" : "Name", value: request.customer_name },
+                { label: am ? "ከተማ" : "City", value: request.city },
+                { label: am ? "የተላከበት" : "Sent", value: dateTime(request.created_at, lang) },
+                { label: t("replyBy", lang), value: dateTime(request.deadline_at, lang) },
+                { label: am ? "የተጠየቁ ድርጅቶች" : "Insurers asked", value: participants.map((p) => (am ? p.name_am : p.name)).join(", ") },
+                ...items.map((i) => ({ label: lineName(i.line, lang), value: itemFacts(i, lang).join(" · "), wide: true })),
+              ]}
+            />
+          </Card>
         </div>
 
-        <Card title={am ? "የመድን ድርጅቶች" : "Insurers"} icon="users" color="navy">
-          <ul className="grid gap-3">
+        <Card title={am ? "እንቅስቃሴ" : "Activity"} icon="clock" color="navy">
+          <SectionBar>{am ? "የድርጅቶች ምላሽ" : "Insurer replies"}</SectionBar>
+          <ul className="mt-3 grid gap-3">
             {participants.map((p) => {
               const late = overdue && (p.status === "sent" || p.status === "viewed");
               return (
