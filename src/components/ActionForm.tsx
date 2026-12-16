@@ -2,6 +2,7 @@
 
 import { createContext, startTransition, useActionState, useContext } from "react";
 import type { FormState } from "@/app/actions";
+import { Alert } from "./ui";
 
 const Pending = createContext(false);
 
@@ -28,11 +29,7 @@ export function ActionForm({
       }}
     >
       <Pending.Provider value={pending}>{children}</Pending.Provider>
-      {state?.error && (
-        <p role="alert" className="rounded-md border border-bad bg-bad-soft px-4 py-3 font-semibold text-bad">
-          {state.error}
-        </p>
-      )}
+      {state?.error && <Alert tone="error">{state.error}</Alert>}
     </form>
   );
 }
@@ -40,7 +37,7 @@ export function ActionForm({
 export function SubmitButton({ label, pendingLabel }: { label: string; pendingLabel: string }) {
   const pending = useContext(Pending);
   return (
-    <button disabled={pending} className="rounded-md bg-teal px-5 py-2.5 font-semibold text-white hover:bg-ink disabled:opacity-60">
+    <button disabled={pending} className="btn btn-brand min-w-36">
       {pending ? pendingLabel : label}
     </button>
   );

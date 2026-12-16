@@ -9,6 +9,7 @@ import { ComparisonTable, tradeoffs } from "@/components/Comparison";
 import { ContactFields } from "@/components/ContactFields";
 import { requestRetailQuotes } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/ActionForm";
+import { Badge, Card, Highlights, PageHeader } from "@/components/ui";
 
 type Search = Record<string, string | undefined>;
 
@@ -38,111 +39,144 @@ export default async function ComparePage({ params, searchParams }: { params: Pr
   const spec = RETAIL_LINES[line];
   const input = line === "motor" ? motorInput(s) : healthInput(s);
 
-  const products = (await productsForLine(line))
-    .map((p) => ({ ...p, premium: priceProduct(p, input) }))
-    .sort((a, b) => a.premium - b.premium);
+  const products = (await productsForLine(line)).map((p) => ({ ...p, premium: priceProduct(p, input) })).sort((a, b) => a.premium - b.premium);
   const gaps = tradeoffs(spec.features, products, lang);
   const am = lang === "am";
+  const cheapest = products[0];
+  const dearest = products[products.length - 1];
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap gap-2 text-sm">
-        {(["motor", "health"] as const).map((l) => (
-          <Link
-            key={l}
-            href={`/compare/${l}`}
-            className={`rounded-full border px-3 py-1 ${l === line ? "border-teal bg-teal text-white" : "border-line bg-card hover:border-teal"}`}
-          >
-            {l === "motor" ? t("compareCar", lang) : t("compareHealth", lang)}
-          </Link>
-        ))}
-      </div>
-
-      <section className="max-w-3xl space-y-2">
-        <h1 className="text-3xl font-bold">{spec.title[lang]}</h1>
-        <p className="text-ink-soft">{spec.blurb[lang]}</p>
-      </section>
-
-      <form className="grid items-end gap-4 rounded-lg border border-line bg-card p-4 sm:grid-cols-4">
-        {line === "motor" ? (
-          <>
-            <label className="block">
-              <span className="mb-1 block text-sm font-semibold">{am ? "የመኪናው ዋጋ (ብር)" : "Car's value (ETB)"}</span>
-              <input name="value" inputMode="numeric" defaultValue={(input as MotorInput).value.toLocaleString("en-US")} />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-sm font-semibold">{am ? "የተሠራበት ዓመት (እ.ኤ.አ)" : "Year made"}</span>
-              <input name="year" type="number" defaultValue={(input as MotorInput).year} />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-sm font-semibold">{am ? "አገልግሎት" : "Used for"}</span>
-              <select name="use" defaultValue={(input as MotorInput).use}>
-                <option value="private">{am ? "የግል" : "Private"}</option>
-                <option value="commercial">{am ? "ንግድ / ዕቃ ማጓጓዣ" : "Business / goods"}</option>
-                <option value="taxi">{am ? "ታክሲ ወይም ራይድ" : "Taxi or ride-hailing"}</option>
-              </select>
-            </label>
-          </>
-        ) : (
-          <>
-            <label className="block">
-              <span className="mb-1 block text-sm font-semibold">{am ? "የእርስዎ ዕድሜ" : "Your age"}</span>
-              <input name="age" type="number" defaultValue={(input as HealthInput).age} />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-sm font-semibold">{am ? "የትዳር አጋር ዕድሜ (ካለ)" : "Partner's age (if any)"}</span>
-              <input name="partnerAge" type="number" defaultValue={(input as HealthInput).partnerAge ?? ""} />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-sm font-semibold">{am ? "ልጆች" : "Children"}</span>
-              <input name="children" type="number" min={0} max={10} defaultValue={(input as HealthInput).children} />
-            </label>
-          </>
-        )}
-        <button className="rounded-md bg-ink px-4 py-2.5 font-semibold text-white hover:bg-teal">{t("showPrices", lang)}</button>
-      </form>
-
-      {gaps.length > 0 && (
-        <section className="rounded-lg border border-accent/40 bg-accent-soft/50 p-4">
-          <h2 className="mb-1 text-lg font-bold">{t("tradeoffs", lang)}</h2>
-          <p className="mb-3 text-sm text-ink-soft">
-            {am
-              ? `${products[0].insurer_name_am} በ${birr(products[0].premium, lang)} ዝቅተኛው ነው። ከሌሎቹ ጋር ሲነፃፀር፦`
-              : `${products[0].insurer_name} is cheapest at ${birr(products[0].premium, lang)}. Compared with the others:`}
-          </p>
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {gaps.map((g) => (
-              <li key={g.feature.key} className="rounded border border-line bg-card p-3 text-sm">
-                <span className="block font-semibold">{g.feature.label[lang]}</span>
-                <span className="text-bad">{g.cheapest}</span>
-                {am ? " ፤ " : " here, vs "}
-                <span className="text-good">{g.other}</span>
-                {am ? ` በ${g.who.insurer_name_am} (በዓመት ${birr(g.extra, lang)} ተጨማሪ)` : ` at ${g.who.insurer_name} (${birr(g.extra, lang)} more a year)`}
-              </li>
+    <>
+      <PageHeader
+        icon={line === "motor" ? "car" : "heart"}
+        color={line === "motor" ? "brand" : "rose"}
+        eyebrow={am ? "አወዳድር" : "Compare"}
+        title={spec.title[lang]}
+        description={spec.blurb[lang]}
+        actions={
+          <div className="inline-flex rounded border border-line-strong" role="group">
+            {(["motor", "health"] as const).map((l, i) => (
+              <Link
+                key={l}
+                href={`/compare/${l}`}
+                aria-current={l === line ? "page" : undefined}
+                className={`flex h-9 items-center px-4 font-semibold ${i ? "border-l border-line-strong" : ""} ${l === line ? "bg-brand text-white" : "bg-card text-brand hover:bg-[#f4f6f9]"}`}
+              >
+                {l === "motor" ? (am ? "መኪና" : "Car") : am ? "ጤና" : "Health"}
+              </Link>
             ))}
-          </ul>
-        </section>
-      )}
-
-      <ActionForm action={requestRetailQuotes} className="space-y-6">
-        <input type="hidden" name="line" value={line} />
-        <input type="hidden" name="details" value={JSON.stringify(input)} />
-        <ComparisonTable features={spec.features} products={products} lang={lang} />
-        <p className="text-sm text-ink-soft">{t("estimateNote", lang)}</p>
-
-        <section className="space-y-4 rounded-lg border border-line bg-card p-5">
-          <div>
-            <h2 className="text-xl font-bold">{t("askQuotes", lang)}</h2>
-            <p className="text-sm text-ink-soft">
-              {am
-                ? "ከላይ የተመረጡት ድርጅቶች በ48 ሰዓት ውስጥ ይፋዊ ዋጋ ይልካሉ። እያንዳንዱን መልስ በአንድ ገጽ ይከታተሉ።"
-                : "The insurers ticked above reply with an official quote within 48 hours. You follow every reply on one page."}
-            </p>
           </div>
-          <ContactFields lang={lang} />
-          <SubmitButton label={t("send", lang)} pendingLabel={am ? "በመላክ ላይ…" : "Sending…"} />
-        </section>
-      </ActionForm>
-    </div>
+        }
+      >
+        <Highlights
+          items={[
+            { label: am ? "የተወዳደሩ ምርቶች" : "Products compared", value: products.length },
+            { label: am ? "ዝቅተኛ ግምት" : "Lowest estimate", value: birr(cheapest.premium, lang) },
+            { label: am ? "ከፍተኛ ግምት" : "Highest estimate", value: birr(dearest.premium, lang) },
+            { label: am ? "ደረጃ" : "Ranking", value: am ? "በዋጋ፣ ማስታወቂያ የለም" : "By price, no paid placement" },
+          ]}
+        />
+      </PageHeader>
+
+      <div className="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+        <Card title={am ? "የእርስዎ መረጃ" : "Your details"} icon="list" className="lg:sticky lg:top-28">
+          <form className="grid gap-3">
+            {line === "motor" ? (
+              <>
+                <label className="block">
+                  <span className="field-label">{am ? "የመኪናው ዋጋ (ብር)" : "Car's value (ETB)"}</span>
+                  <input name="value" inputMode="numeric" defaultValue={(input as MotorInput).value.toLocaleString("en-US")} />
+                </label>
+                <label className="block">
+                  <span className="field-label">{am ? "የተሠራበት ዓመት (እ.ኤ.አ)" : "Year made"}</span>
+                  <input name="year" type="number" defaultValue={(input as MotorInput).year} />
+                </label>
+                <label className="block">
+                  <span className="field-label">{am ? "አገልግሎት" : "Used for"}</span>
+                  <select name="use" defaultValue={(input as MotorInput).use}>
+                    <option value="private">{am ? "የግል" : "Private"}</option>
+                    <option value="commercial">{am ? "ንግድ / ዕቃ ማጓጓዣ" : "Business / goods"}</option>
+                    <option value="taxi">{am ? "ታክሲ ወይም ራይድ" : "Taxi or ride-hailing"}</option>
+                  </select>
+                </label>
+              </>
+            ) : (
+              <>
+                <label className="block">
+                  <span className="field-label">{am ? "የእርስዎ ዕድሜ" : "Your age"}</span>
+                  <input name="age" type="number" defaultValue={(input as HealthInput).age} />
+                </label>
+                <label className="block">
+                  <span className="field-label">{am ? "የትዳር አጋር ዕድሜ (ካለ)" : "Partner's age (if any)"}</span>
+                  <input name="partnerAge" type="number" defaultValue={(input as HealthInput).partnerAge ?? ""} />
+                </label>
+                <label className="block">
+                  <span className="field-label">{am ? "ልጆች" : "Children"}</span>
+                  <input name="children" type="number" min={0} max={10} defaultValue={(input as HealthInput).children} />
+                </label>
+              </>
+            )}
+            <button className="btn btn-brand mt-1 w-full">{t("showPrices", lang)}</button>
+          </form>
+        </Card>
+
+        <div className="grid min-w-0 gap-4">
+          {gaps.length > 0 && (
+            <Card
+              title={t("tradeoffs", lang)}
+              icon="alert"
+              color="orange"
+              actions={<Badge tone="warning">{am ? `${gaps.length} ልዩነቶች` : `${gaps.length} differences`}</Badge>}
+            >
+              <p className="mb-3 text-ink-soft">
+                {am
+                  ? `${cheapest.insurer_name_am} በ${birr(cheapest.premium, lang)} ዝቅተኛው ነው። ከሌሎቹ ጋር ሲነፃፀር፦`
+                  : `${cheapest.insurer_name} is cheapest at ${birr(cheapest.premium, lang)}. Compared with the others:`}
+              </p>
+              <ul className="grid gap-2 md:grid-cols-2">
+                {gaps.map((g) => (
+                  <li key={g.feature.key} className="rounded border border-line bg-[#fafbfc] px-3 py-2">
+                    <span className="block font-semibold">{g.feature.label[lang]}</span>
+                    <span className="text-error">{g.cheapest}</span>
+                    {am ? " ፤ " : " here, vs "}
+                    <span className="font-semibold text-success">{g.other}</span>
+                    <span className="text-ink-soft">
+                      {am ? ` በ${g.who.insurer_name_am} (+${birr(g.extra, lang)}/ዓመት)` : ` at ${g.who.insurer_name} (+${birr(g.extra, lang)}/yr)`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          <ActionForm action={requestRetailQuotes} className="grid gap-4">
+            <input type="hidden" name="line" value={line} />
+            <input type="hidden" name="details" value={JSON.stringify(input)} />
+            <Card
+              title={am ? "ጎን ለጎን ንፅፅር" : "Side-by-side comparison"}
+              icon="chart"
+              color="teal"
+              actions={<span className="text-xs text-ink-soft">{t("ranking", lang)}</span>}
+              flush
+              footer={<span className="text-ink-soft">{t("estimateNote", lang)}</span>}
+            >
+              <ComparisonTable features={spec.features} products={products} lang={lang} />
+            </Card>
+
+            <Card title={t("askQuotes", lang)} icon="send" color="violet">
+              <p className="mb-4 text-ink-soft">
+                {am
+                  ? "በሰንጠረዡ ላይ ምልክት የተደረገባቸው ድርጅቶች በ48 ሰዓት ውስጥ ይፋዊ ዋጋ ይልካሉ። እያንዳንዱን መልስ በአንድ ገጽ ይከታተሉ።"
+                  : "The insurers ticked in the table reply with an official quote within 48 hours. You follow every reply on one page."}
+              </p>
+              <ContactFields lang={lang} />
+              <div className="mt-4 flex justify-end">
+                <SubmitButton label={t("send", lang)} pendingLabel={am ? "በመላክ ላይ…" : "Sending…"} />
+              </div>
+            </Card>
+          </ActionForm>
+        </div>
+      </div>
+    </>
   );
 }

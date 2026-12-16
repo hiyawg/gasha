@@ -4,13 +4,9 @@ import { birr, dateTime } from "@/lib/format";
 import { getLang, t } from "@/lib/i18n";
 import { getRequest } from "@/lib/queries";
 import { chooseQuoteAction } from "@/app/actions";
+import { Alert, Badge, Card, Highlights, Icon, PageHeader, Path, type BadgeTone } from "@/components/ui";
 
-const statusStyle = {
-  sent: "bg-paper text-ink-soft",
-  viewed: "bg-accent-soft text-accent",
-  quoted: "bg-teal-soft text-teal",
-  declined: "bg-bad-soft text-bad",
-} as const;
+const statusTone: Record<string, BadgeTone> = { sent: "neutral", viewed: "warning", quoted: "success", declined: "error" };
 
 export default async function TrackPage({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ new?: string }> }) {
   const { ref } = await params;
@@ -26,128 +22,165 @@ export default async function TrackPage({ params, searchParams }: { params: Prom
     return am ? p.name_am : p.name;
   };
 
+  const stage = request.chosen_quote_id ? 4 : quotes.length ? 2 : participants.some((p) => p.viewed_at) ? 1 : 0;
+  const steps = am ? ["ተልኳል", "ድርጅቶች እየገመገሙ ነው", "ዋጋ ደርሷል", "ዋጋ ተመርጧል"] : ["Sent", "Insurers reviewing", "Quotes received", "Quote chosen"];
+
   return (
-    <div className="space-y-8">
+    <>
       {isNew && (
-        <div className="rounded-lg border border-teal bg-teal-soft p-4">
-          <p className="font-semibold text-teal">{am ? "ጥያቄዎ ተልኳል።" : "Your request has been sent."}</p>
-          <p className="text-sm">
-            {am ? `ይህን ቁጥር ያስቀምጡ፦ ` : "Keep this number to come back to this page: "}
-            <strong className="tabular">{request.ref}</strong>
-          </p>
-        </div>
+        <Alert tone="success" title={am ? "ጥያቄዎ ተልኳል።" : "Your request has been sent."}>
+          {am ? "ወደዚህ ገጽ ለመመለስ ይህን ቁጥር ያስቀምጡ፦ " : "Keep this number to come back to this page: "}
+          <strong className="tabular">{request.ref}</strong>
+        </Alert>
       )}
 
-      <section className="space-y-1">
-        <p className="text-sm text-ink-soft">
-          {t("ref", lang)} <span className="tabular font-semibold text-ink">{request.ref}</span>
-          {request.company && ` · ${request.company}`}
-        </p>
-        <h1 className="text-3xl font-bold">{items.map((i) => lineName(i.line, lang)).join(" · ")}</h1>
-        <p className={overdue ? "font-semibold text-bad" : "text-ink-soft"}>
-          {t("replyBy", lang)}: {dateTime(request.deadline_at, lang)}
-          {overdue && ` · ${t("overdue", lang)}`}
-        </p>
-      </section>
+      <PageHeader
+        icon={request.kind === "business" ? "building" : "list"}
+        color={request.kind === "business" ? "violet" : "brand"}
+        eyebrow={`${am ? "የዋጋ ጥያቄ" : "Quote request"} · ${request.ref}`}
+        title={items.map((i) => lineName(i.line, lang)).join(" · ")}
+        description={request.company ?? undefined}
+        actions={request.kind === "business" ? <Badge tone="inverse">{am ? "ድርጅት" : "Business"}</Badge> : undefined}
+      >
+        <Highlights
+          items={[
+            { label: t("ref", lang), value: request.ref },
+            { label: am ? "የተላከበት" : "Sent", value: dateTime(request.created_at, lang) },
+            {
+              label: t("replyBy", lang),
+              value: (
+                <span className="inline-flex items-center gap-2">
+                  {dateTime(request.deadline_at, lang)}
+                  {overdue && <Badge tone="error">{t("overdue", lang)}</Badge>}
+                </span>
+              ),
+            },
+            { label: am ? "የተጠየቁ ድርጅቶች" : "Insurers asked", value: participants.length },
+            { label: am ? "የደረሱ ዋጋዎች" : "Quotes received", value: quotes.length },
+          ]}
+        />
+      </PageHeader>
 
-      <section>
-        <h2 className="mb-3 text-xl font-bold">{am ? "የመድን ድርጅቶች ሁኔታ" : "Where each insurer is"}</h2>
-        <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {participants.map((p) => {
-            const late = overdue && (p.status === "sent" || p.status === "viewed");
+      <Card>
+        <div className="pt-3">
+          <Path steps={steps} current={stage} />
+        </div>
+      </Card>
+
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        <div className="grid min-w-0 gap-4 lg:col-span-2">
+          {request.chosen_quote_id && (
+            <Alert tone="info" title={am ? "ቀጣይ ደረጃ" : "What happens next"}>
+              {am
+                ? "የመረጡት ድርጅት ምርጫዎን በመግቢያው ላይ ያያል፤ ክፍያና ፖሊሲ ለማጠናቀቅ በስልክ ያገኝዎታል።"
+                : "The insurer you chose sees your choice in its portal and will call you to take payment and issue the policy."}
+            </Alert>
+          )}
+          {items.map((item) => {
+            const itemQuotes = quotes.filter((q) => q.item_id === item.id);
             return (
-              <li key={p.id} className="rounded-lg border border-line bg-card p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="font-semibold">{am ? p.name_am : p.name}</span>
-                  <span className={`rounded px-2 py-0.5 text-xs font-semibold ${statusStyle[p.status]}`}>{t(`status_${p.status}`, lang)}</span>
-                </div>
-                <ul className="mt-3 space-y-1 text-sm text-ink-soft">
-                  <li>✓ {am ? "ተልኳል" : "Sent"} {dateTime(request.created_at, lang)}</li>
-                  {p.viewed_at && <li>✓ {am ? "ተከፍቷል" : "Opened"} {dateTime(p.viewed_at, lang)}</li>}
-                  {p.responded_at && (
-                    <li>
-                      ✓ {am ? "መልስ" : "Replied"} {dateTime(p.responded_at, lang)}
-                    </li>
-                  )}
-                  {p.decline_reason && <li className="text-bad">{p.decline_reason}</li>}
-                  {late && <li className="font-semibold text-bad">{am ? "ከተስማሙበት ጊዜ ዘግይቷል" : "Past the agreed reply time"}</li>}
-                </ul>
-              </li>
+              <Card
+                key={item.id}
+                title={`${am ? "የደረሱ ዋጋዎች" : "Quotes received"} (${itemQuotes.length})`}
+                icon="chart"
+                color="teal"
+                actions={<span className="text-xs text-ink-soft">{lineName(item.line, lang)}</span>}
+                flush
+              >
+                <p className="px-4 pb-3 text-ink-soft">{itemFacts(item, lang).join(" · ")}</p>
+                {itemQuotes.length === 0 ? (
+                  <div className="flex items-center gap-3 border-t border-line px-4 py-6 text-ink-soft">
+                    <Icon name="clock" className="h-5 w-5" />
+                    {am ? "እስካሁን ዋጋ አልደረሰም። ድርጅቶች ሲመልሱ እዚህ ይታያል።" : "No quotes yet. They appear here as insurers reply."}
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto border-t border-line">
+                    <table className="data-table min-w-[760px]">
+                      <thead>
+                        <tr>
+                          <th>{am ? "ድርጅት" : "Insurer"}</th>
+                          <th>{am ? "ዓመታዊ ዓረቦን" : "Yearly premium"}</th>
+                          <th>{t("excess", lang)}</th>
+                          <th>{t("terms", lang)}</th>
+                          <th>{t("validUntil", lang)}</th>
+                          <th />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {itemQuotes.map((q, i) => {
+                          const chosen = request.chosen_quote_id === q.id;
+                          return (
+                            <tr key={q.id} className={chosen ? "[&>td]:bg-success-soft!" : ""}>
+                              <td className="font-semibold whitespace-nowrap">{name(q.insurer_id)}</td>
+                              <td className="tabular whitespace-nowrap">
+                                <span className="font-bold text-navy">{birr(q.premium, lang)}</span>
+                                {i === 0 && itemQuotes.length > 1 && (
+                                  <span className="ml-2">
+                                    <Badge tone="success">{t("cheapest", lang)}</Badge>
+                                  </span>
+                                )}
+                              </td>
+                              <td>{q.excess ?? "—"}</td>
+                              <td className="max-w-xs">{q.terms ?? "—"}</td>
+                              <td className="tabular text-ink-soft">{dateTime(q.valid_until, lang)}</td>
+                              <td className="text-right whitespace-nowrap">
+                                {chosen ? (
+                                  <span className="inline-flex items-center gap-1 font-semibold text-success">
+                                    <Icon name="check" />
+                                    {t("chosen", lang)}
+                                  </span>
+                                ) : (
+                                  <form action={chooseQuoteAction}>
+                                    <input type="hidden" name="ref" value={request.ref} />
+                                    <input type="hidden" name="quote" value={q.id} />
+                                    <button className="btn h-8! text-[13px]">{t("choose", lang)}</button>
+                                  </form>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
             );
           })}
-        </ol>
-      </section>
+        </div>
 
-      {items.map((item) => {
-        const itemQuotes = quotes.filter((q) => q.item_id === item.id);
-        return (
-          <section key={item.id} className="space-y-3">
-            <div>
-              <h2 className="text-xl font-bold">
-                {am ? "የደረሱ ዋጋዎች፦ " : "Quotes received: "}
-                {lineName(item.line, lang)}
-              </h2>
-              <p className="text-sm text-ink-soft">{itemFacts(item, lang).join(" · ")}</p>
-            </div>
-            {itemQuotes.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-line p-4 text-ink-soft">
-                {am ? "እስካሁን ዋጋ አልደረሰም። ድርጅቶች ሲመልሱ እዚህ ይታያል።" : "No quotes yet. They appear here as insurers reply."}
-              </p>
-            ) : (
-              <div className="overflow-x-auto rounded-lg border border-line bg-card">
-                <table className="w-full min-w-[640px] text-left text-[15px]">
-                  <thead className="bg-paper text-sm text-ink-soft">
-                    <tr>
-                      <th className="p-3 font-semibold">{am ? "ድርጅት" : "Insurer"}</th>
-                      <th className="p-3 font-semibold">{am ? "ዓመታዊ ዓረቦን" : "Yearly premium"}</th>
-                      <th className="p-3 font-semibold">{t("excess", lang)}</th>
-                      <th className="p-3 font-semibold">{t("terms", lang)}</th>
-                      <th className="p-3 font-semibold">{t("validUntil", lang)}</th>
-                      <th className="p-3" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {itemQuotes.map((q, i) => {
-                      const chosen = request.chosen_quote_id === q.id;
-                      return (
-                        <tr key={q.id} className={`border-t border-line align-top ${chosen ? "bg-teal-soft" : ""}`}>
-                          <td className="p-3 font-semibold">{name(q.insurer_id)}</td>
-                          <td className="tabular p-3 font-bold">
-                            {birr(q.premium, lang)}
-                            {i === 0 && itemQuotes.length > 1 && <span className="ml-2 rounded bg-teal-soft px-1.5 py-0.5 text-xs text-teal">{t("cheapest", lang)}</span>}
-                          </td>
-                          <td className="p-3">{q.excess ?? "—"}</td>
-                          <td className="max-w-xs p-3 text-sm">{q.terms ?? "—"}</td>
-                          <td className="tabular p-3 text-sm">{dateTime(q.valid_until, lang)}</td>
-                          <td className="p-3">
-                            {chosen ? (
-                              <span className="font-semibold text-teal">{t("chosen", lang)}</span>
-                            ) : (
-                              <form action={chooseQuoteAction}>
-                                <input type="hidden" name="ref" value={request.ref} />
-                                <input type="hidden" name="quote" value={q.id} />
-                                <button className="rounded border border-teal px-3 py-1 text-sm font-semibold text-teal hover:bg-teal hover:text-white">{t("choose", lang)}</button>
-                              </form>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        );
-      })}
-
-      {request.chosen_quote_id && (
-        <p className="rounded-lg border border-line bg-card p-4">
-          {am
-            ? "የመረጡት ድርጅት ምርጫዎን በመግቢያው ላይ ያያል፤ ክፍያና ፖሊሲ ለማጠናቀቅ በስልክ ያገኝዎታል።"
-            : "The insurer you chose sees your choice in its portal and will call you to take payment and issue the policy."}
-        </p>
-      )}
-    </div>
+        <Card title={am ? "የመድን ድርጅቶች" : "Insurers"} icon="users" color="navy">
+          <ul className="grid gap-3">
+            {participants.map((p) => {
+              const late = overdue && (p.status === "sent" || p.status === "viewed");
+              return (
+                <li key={p.id} className="rounded border border-line p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-semibold">{am ? p.name_am : p.name}</span>
+                    <Badge tone={late ? "error" : statusTone[p.status]}>{late ? t("overdue", lang) : t(`status_${p.status}`, lang)}</Badge>
+                  </div>
+                  <ol className="mt-2 grid gap-1 border-l-2 border-line pl-3 text-[13px] text-ink-soft">
+                    <li>
+                      {am ? "ተልኳል" : "Sent"} · {dateTime(request.created_at, lang)}
+                    </li>
+                    {p.viewed_at && (
+                      <li>
+                        {am ? "ተከፍቷል" : "Opened"} · {dateTime(p.viewed_at, lang)}
+                      </li>
+                    )}
+                    {p.responded_at && (
+                      <li className="text-ink">
+                        {am ? "መልስ" : "Replied"} · {dateTime(p.responded_at, lang)}
+                      </li>
+                    )}
+                    {p.decline_reason && <li className="text-error">{p.decline_reason}</li>}
+                  </ol>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      </div>
+    </>
   );
 }
