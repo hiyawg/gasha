@@ -11,16 +11,19 @@ const Pending = createContext(false);
 // form's action prop stops React from clearing what the user typed when it fails.
 export function ActionForm({
   action,
+  id,
   className,
   children,
 }: {
   action: (prev: FormState, form: FormData) => Promise<FormState>;
+  id?: string;
   className?: string;
   children: React.ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
   return (
     <form
+      id={id}
       className={className}
       onSubmit={(e) => {
         e.preventDefault();

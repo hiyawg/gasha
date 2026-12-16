@@ -21,7 +21,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const am = lang === "am";
   const tabs = [
     { href: "/", label: am ? "መነሻ" : "Home", match: "/" },
-    { href: "/compare/motor", label: t("navCompare", lang), match: "/compare" },
+    { href: "/quote/motor", label: t("navCompare", lang), match: "/quote|/compare" },
     { href: "/business", label: t("navBusiness", lang), match: "/business" },
     { href: "/track", label: t("navTrack", lang), match: "/track" },
     { href: "/insurers", label: t("navInsurers", lang), match: "/insurers" },

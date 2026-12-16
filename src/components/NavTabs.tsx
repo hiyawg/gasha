@@ -8,7 +8,7 @@ export function NavTabs({ tabs }: { tabs: { href: string; label: string; match: 
   return (
     <nav className="flex h-full min-w-0 overflow-x-auto" aria-label="Main">
       {tabs.map((t) => {
-        const active = t.match === "/" ? path === "/" : path === t.match || path.startsWith(`${t.match}/`);
+        const active = t.match === "/" ? path === "/" : t.match.split("|").some((m) => path === m || path.startsWith(`${m}/`));
         return (
           <Link
             key={t.href}

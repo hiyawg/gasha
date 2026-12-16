@@ -9,7 +9,8 @@ import { ComparisonTable, tradeoffs } from "@/components/Comparison";
 import { ContactFields } from "@/components/ContactFields";
 import { requestRetailQuotes } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/ActionForm";
-import { Badge, Card, Highlights, PageHeader } from "@/components/ui";
+import { Alert, Badge, ButtonGroup, Card, Highlights, PageHeader } from "@/components/ui";
+import { ContactPrefill } from "@/components/ContactPrefill";
 
 type Search = Record<string, string | undefined>;
 
@@ -21,6 +22,19 @@ function num(v: string | undefined, fallback: number, min: number, max: number) 
 function motorInput(s: Search): MotorInput {
   const use = (["private", "commercial", "taxi"] as const).includes(s.use as VehicleUse) ? (s.use as VehicleUse) : "private";
   return { value: num(s.value, 1_500_000, 50_000, 100_000_000), year: num(s.year, 2018, 1980, new Date().getFullYear()), use };
+}
+
+// Extra answers from the step-by-step quote. They don't change the estimate,
+// but insurers see them with the request.
+const EXTRA_KEYS = { motor: ["city", "type", "make", "model", "driverAge", "licence", "claims"], health: ["city", "who", "priorities"] } as const;
+
+function extras(line: "motor" | "health", s: Search) {
+  const out: Record<string, string> = {};
+  for (const k of EXTRA_KEYS[line]) {
+    const v = s[k]?.trim();
+    if (v) out[k] = v.slice(0, 60);
+  }
+  return out;
 }
 
 function healthInput(s: Search): HealthInput {
@@ -38,6 +52,9 @@ export default async function ComparePage({ params, searchParams }: { params: Pr
   const lang = await getLang();
   const spec = RETAIL_LINES[line];
   const input = line === "motor" ? motorInput(s) : healthInput(s);
+  const answers = extras(line, s);
+  const fromQuote = s.from === "quote";
+  const priorities = (answers.priorities ?? "").split(",").map((p) => (p === "outpatient" ? "outpatient_limit" : p));
 
   const products = (await productsForLine(line)).map((p) => ({ ...p, premium: priceProduct(p, input) })).sort((a, b) => a.premium - b.premium);
   const gaps = tradeoffs(spec.features, products, lang);
@@ -54,6 +71,12 @@ export default async function ComparePage({ params, searchParams }: { params: Pr
         title={spec.title[lang]}
         description={spec.blurb[lang]}
         actions={
+          <>
+          <ButtonGroup>
+            <Link href={`/quote/${line}`} className="btn">
+              {fromQuote ? (am ? "መልሶችን ቀይር" : "Edit answers") : am ? "ደረጃ በደረጃ ይመልሱ" : "Answer step by step"}
+            </Link>
+          </ButtonGroup>
           <div className="inline-flex rounded border border-line-strong" role="group">
             {(["motor", "health"] as const).map((l, i) => (
               <Link
@@ -66,6 +89,7 @@ export default async function ComparePage({ params, searchParams }: { params: Pr
               </Link>
             ))}
           </div>
+          </>
         }
       >
         <Highlights
@@ -78,9 +102,21 @@ export default async function ComparePage({ params, searchParams }: { params: Pr
         />
       </PageHeader>
 
+      {fromQuote && (
+        <Alert tone="success" title={am ? "ንፅፅርዎ ዝግጁ ነው" : "Your comparison is ready"}>
+          {am
+            ? "ከመልሶችዎ የተሰላ። የሚፈልጓቸውን ድርጅቶች በሰንጠረዡ ላይ ይምረጡና ከታች ዋጋ ይጠይቁ፤ ስምዎና ስልክዎ ቀድመው ተሞልተዋል።"
+            : "Built from your answers. Tick the insurers you like in the table and ask them for a quote below. Your name and phone are already filled in."}
+        </Alert>
+      )}
+
       <div className="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
         <Card title={am ? "የእርስዎ መረጃ" : "Your details"} icon="list" className="lg:sticky lg:top-28">
           <form className="grid gap-3">
+            {Object.entries(answers).map(([k, v]) => (
+              <input key={k} type="hidden" name={k} value={v} />
+            ))}
+            {fromQuote && <input type="hidden" name="from" value="quote" />}
             {line === "motor" ? (
               <>
                 <label className="block">
@@ -149,10 +185,12 @@ export default async function ComparePage({ params, searchParams }: { params: Pr
             </Card>
           )}
 
-          <ActionForm action={requestRetailQuotes} className="grid gap-4">
+          <ActionForm action={requestRetailQuotes} id="request-form" className="grid gap-4">
             <input type="hidden" name="line" value={line} />
-            <input type="hidden" name="details" value={JSON.stringify(input)} />
+            <input type="hidden" name="details" value={JSON.stringify({ ...input, ...answers })} />
+            <ContactPrefill formId="request-form" />
             <Card
+              className="scroll-mt-28"
               title={am ? "ጎን ለጎን ንፅፅር" : "Side-by-side comparison"}
               icon="chart"
               color="teal"
@@ -160,7 +198,7 @@ export default async function ComparePage({ params, searchParams }: { params: Pr
               flush
               footer={<span className="text-ink-soft">{t("estimateNote", lang)}</span>}
             >
-              <ComparisonTable features={spec.features} products={products} lang={lang} />
+              <ComparisonTable features={spec.features} products={products} lang={lang} highlight={priorities} />
             </Card>
 
             <Card title={t("askQuotes", lang)} icon="send" color="violet">

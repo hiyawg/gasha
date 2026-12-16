@@ -38,7 +38,7 @@ export function tradeoffs(features: Feature[], products: Priced[], lang: Lang) {
   });
 }
 
-export function ComparisonTable({ features, products, lang }: { features: Feature[]; products: Priced[]; lang: Lang }) {
+export function ComparisonTable({ features, products, lang, highlight = [] }: { features: Feature[]; products: Priced[]; lang: Lang; highlight?: string[] }) {
   const score = (p: Priced) => features.filter((f) => Number(p.features[f.key] ?? 0) === bestOf(f, products)).length;
   const mostCover = products.reduce((a, b) => (score(b) > score(a) ? b : a), products[0]);
   const name = (p: Priced) => (lang === "am" ? p.insurer_name_am : p.insurer_name);
@@ -81,7 +81,12 @@ export function ComparisonTable({ features, products, lang }: { features: Featur
             const varies = new Set(products.map((x) => Number(x.features[f.key] ?? 0))).size > 1;
             return (
               <tr key={f.key}>
-                <td className="sticky left-0 z-10 bg-card">
+                <td className={`sticky left-0 z-10 ${highlight.includes(f.key) ? "bg-brand-soft" : "bg-card"}`}>
+                  {highlight.includes(f.key) && (
+                    <span className="mb-1 block">
+                      <Badge tone="brand">{am ? "ለእርስዎ አስፈላጊ" : "Important to you"}</Badge>
+                    </span>
+                  )}
                   <span className="block font-semibold">{f.label[lang]}</span>
                   <span className="block text-xs text-ink-soft">{f.help[lang]}</span>
                 </td>

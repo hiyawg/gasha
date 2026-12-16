@@ -92,7 +92,7 @@ export function Assistant({ lang }: { lang: Lang }) {
     return (
       <button
         onClick={() => setOpen(true)}
-        className="fixed right-4 bottom-4 z-30 inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2.5 font-semibold text-white shadow-lg hover:bg-brand-dark"
+        className="fixed right-4 bottom-4 z-30 hidden items-center gap-2 rounded-full bg-brand sm:inline-flex px-4 py-2.5 font-semibold text-white shadow-lg hover:bg-brand-dark"
       >
         <Icon name="chat" />
         {am ? "የጋሻ ረዳት" : "Gasha Assistant"}

@@ -9,18 +9,18 @@ export default async function Home() {
 
   const starts: { href: string; icon: IconName; color: TileColor; title: string; body: string }[] = [
     {
-      href: "/compare/motor",
+      href: "/quote/motor",
       icon: "car",
       color: "brand",
       title: t("compareCar", lang),
-      body: am ? "ሙሉ መድን፦ አደጋ፣ ስርቆት፣ እሳትና በሌሎች ላይ የሚደርስ ጉዳት።" : "Comprehensive cover: accidents, theft, fire and damage to others.",
+      body: am ? "9 ቀላል ጥያቄዎች፣ 2 ደቂቃ። ሙሉ መድን፦ አደጋ፣ ስርቆት፣ እሳት።" : "9 quick questions, about 2 minutes. Comprehensive cover: accidents, theft, fire.",
     },
     {
-      href: "/compare/health",
+      href: "/quote/health",
       icon: "heart",
       color: "rose",
       title: t("compareHealth", lang),
-      body: am ? "ለእርስዎና ለቤተሰብዎ፦ ሆስፒታል፣ ክሊኒክ፣ ወሊድ።" : "For you and your family: hospital, clinic visits, maternity.",
+      body: am ? "6 ቀላል ጥያቄዎች። ለእርስዎና ለቤተሰብዎ፦ ሆስፒታል፣ ክሊኒክ፣ ወሊድ።" : "6 quick questions. For you and your family: hospital, clinic visits, maternity.",
     },
     {
       href: "/business",
@@ -54,11 +54,11 @@ export default async function Home() {
         description={t("heroSub", lang)}
         actions={
           <>
-            <Link href="/compare/motor" className="btn btn-brand">
-              {t("compareCar", lang)}
+            <Link href="/quote/motor" className="btn btn-brand">
+              {am ? "የመኪና ዋጋ ያግኙ" : "Get car quotes"}
             </Link>
-            <Link href="/compare/health" className="btn">
-              {t("compareHealth", lang)}
+            <Link href="/quote/health" className="btn">
+              {am ? "የጤና ዋጋ ያግኙ" : "Get health quotes"}
             </Link>
           </>
         }
