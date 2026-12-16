@@ -17,41 +17,85 @@ function str(form: FormData, key: string) {
   return String(form.get(key) ?? "").trim();
 }
 
-// Accepts 09…, 07…, 2519…, +2519… and returns +251XXXXXXXXX.
-function ethiopianPhone(raw: string) {
-  const digits = raw.replace(/[^\d]/g, "");
-  const local = digits.startsWith("251") ? digits.slice(3) : digits.replace(/^0/, "");
-  if (!/^[79]\d{8}$/.test(local)) throw new Error("Enter an Ethiopian mobile number, for example 0911 234 567.");
-  return `+251${local}`;
+export type FormState = { error: string } | null;
+
+const errors = {
+  consent: { en: "Tick the box to agree that we send your details to the insurers.", am: "መረጃዎ ለመድን ድርጅቶቹ እንዲላክ ለመስማማት ሳጥኑን ምልክት ያድርጉ።" },
+  name: { en: "Enter your name.", am: "ስምዎን ያስገቡ።" },
+  phone: {
+    en: "Enter a mobile number like 0911 234 567. From abroad, start with your country code, like +1 202 555 0123.",
+    am: "ስልክ ቁጥር ያስገቡ፣ ለምሳሌ 0911 234 567። ከውጭ አገር ከሆነ በአገር ኮድ ይጀምሩ፣ ለምሳሌ +1 202 555 0123።",
+  },
+  product: { en: "Tick at least one insurer in the table.", am: "በሰንጠረዡ ውስጥ ቢያንስ አንድ ድርጅት ይምረጡ።" },
+  insurer: { en: "Tick at least one insurer to ask.", am: "ቢያንስ አንድ የሚጠየቅ ድርጅት ይምረጡ።" },
+  line: { en: "Tick at least one type of insurance.", am: "ቢያንስ አንድ የመድን ዓይነት ይምረጡ።" },
+  failed: { en: "We couldn't send your request. Please try again in a minute.", am: "ጥያቄዎን መላክ አልተቻለም። እባክዎ ከአንድ ደቂቃ በኋላ እንደገና ይሞክሩ።" },
+};
+
+async function fail(key: keyof typeof errors): Promise<FormState> {
+  const lang = (await cookies()).get("lang")?.value === "en" ? "en" : "am";
+  return { error: errors[key][lang] };
 }
 
-function contact(form: FormData) {
-  if (form.get("consent") !== "on") throw new Error("Consent is required to send your details to insurers.");
+// Ethiopian mobiles in any common form (09…, 9…, 2519…, +2519…) become +2519…;
+// numbers abroad are accepted when they start with + or 00 and a country code.
+function phoneNumber(raw: string): string | null {
+  const trimmed = raw.trim();
+  const digits = trimmed.replace(/[^\d]/g, "");
+  const international = trimmed.startsWith("+") || digits.startsWith("00");
+  const full = digits.replace(/^00/, "");
+  if (international && !full.startsWith("251")) return /^[1-9]\d{7,14}$/.test(full) ? `+${full}` : null;
+  const local = full.startsWith("251") ? full.slice(3) : full.replace(/^0/, "");
+  return /^[79]\d{8}$/.test(local) ? `+251${local}` : null;
+}
+
+type ContactResult = { contact: { name: string; phone: string; city: string; email?: string; company?: string } } | { error: keyof typeof errors };
+
+function contact(form: FormData): ContactResult {
   const name = str(form, "name");
-  if (!name) throw new Error("Enter your name.");
+  if (!name) return { error: "name" };
+  const phone = phoneNumber(str(form, "phone"));
+  if (!phone) return { error: "phone" };
+  if (form.get("consent") !== "on") return { error: "consent" };
   return {
-    name,
-    phone: ethiopianPhone(str(form, "phone")),
-    city: str(form, "city") || "Addis Ababa",
-    email: str(form, "email") || undefined,
-    company: str(form, "company") || undefined,
+    contact: {
+      name,
+      phone,
+      city: str(form, "city") || "Addis Ababa",
+      email: str(form, "email") || undefined,
+      company: str(form, "company") || undefined,
+    },
   };
 }
 
-export async function requestRetailQuotes(form: FormData) {
+export async function requestRetailQuotes(_prev: FormState, form: FormData): Promise<FormState> {
   const line = str(form, "line");
-  if (!isRetailLine(line)) throw new Error("Unknown insurance type.");
-  const details = JSON.parse(str(form, "details") || "{}");
-  const ref = await createRetailRequest(contact(form), line, details, form.getAll("product").map(String));
+  if (!isRetailLine(line)) return fail("failed");
+  const products = form.getAll("product").map(String);
+  if (products.length === 0) return fail("product");
+  const c = contact(form);
+  if ("error" in c) return fail(c.error);
+  let ref: string;
+  try {
+    ref = await createRetailRequest(c.contact, line, JSON.parse(str(form, "details") || "{}"), products);
+  } catch (e) {
+    console.error("requestRetailQuotes failed", e);
+    return fail("failed");
+  }
   redirect(`/track/${ref}?new=1`);
 }
 
-export async function requestBusinessQuotes(form: FormData) {
+export async function requestBusinessQuotes(_prev: FormState, form: FormData): Promise<FormState> {
   const items = BUSINESS_LINES.filter((l) => form.get(`line:${l.key}`) === "on").map((l) => {
     const details: Record<string, unknown> = {};
     for (const f of l.fields) {
       const v = str(form, `${l.key}:${f.key}`);
-      if (v) details[f.key] = f.type === "text" ? v : Number(v.replace(/,/g, ""));
+      if (!v) continue;
+      if (f.type === "text") details[f.key] = v;
+      else {
+        const n = Number(v.replace(/,/g, ""));
+        details[f.key] = Number.isFinite(n) ? n : v;
+      }
     }
     if (l.csv) {
       const rows = str(form, `${l.key}:csv`)
@@ -65,7 +109,18 @@ export async function requestBusinessQuotes(form: FormData) {
     if (notes) details.notes = notes;
     return { line: l.key, details };
   });
-  const ref = await createBusinessRequest(contact(form), items, form.getAll("insurer").map(String));
+  if (items.length === 0) return fail("line");
+  const insurers = form.getAll("insurer").map(String);
+  if (insurers.length === 0) return fail("insurer");
+  const c = contact(form);
+  if ("error" in c) return fail(c.error);
+  let ref: string;
+  try {
+    ref = await createBusinessRequest(c.contact, items, insurers);
+  } catch (e) {
+    console.error("requestBusinessQuotes failed", e);
+    return fail("failed");
+  }
   redirect(`/track/${ref}?new=1`);
 }
 

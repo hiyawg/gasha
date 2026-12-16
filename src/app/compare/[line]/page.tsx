@@ -8,6 +8,7 @@ import { priceProduct, productsForLine } from "@/lib/queries";
 import { ComparisonTable, tradeoffs } from "@/components/Comparison";
 import { ContactFields } from "@/components/ContactFields";
 import { requestRetailQuotes } from "@/app/actions";
+import { ActionForm, SubmitButton } from "@/components/ActionForm";
 
 type Search = Record<string, string | undefined>;
 
@@ -123,7 +124,7 @@ export default async function ComparePage({ params, searchParams }: { params: Pr
         </section>
       )}
 
-      <form action={requestRetailQuotes} className="space-y-6">
+      <ActionForm action={requestRetailQuotes} className="space-y-6">
         <input type="hidden" name="line" value={line} />
         <input type="hidden" name="details" value={JSON.stringify(input)} />
         <ComparisonTable features={spec.features} products={products} lang={lang} />
@@ -139,9 +140,9 @@ export default async function ComparePage({ params, searchParams }: { params: Pr
             </p>
           </div>
           <ContactFields lang={lang} />
-          <button className="rounded-md bg-teal px-5 py-2.5 font-semibold text-white hover:bg-ink">{t("send", lang)}</button>
+          <SubmitButton label={t("send", lang)} pendingLabel={am ? "በመላክ ላይ…" : "Sending…"} />
         </section>
-      </form>
+      </ActionForm>
     </div>
   );
 }

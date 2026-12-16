@@ -3,6 +3,7 @@ import { listInsurers } from "@/lib/queries";
 import { BusinessLines } from "@/components/BusinessLines";
 import { ContactFields } from "@/components/ContactFields";
 import { requestBusinessQuotes } from "@/app/actions";
+import { ActionForm, SubmitButton } from "@/components/ActionForm";
 
 export default async function BusinessPage() {
   const lang = await getLang();
@@ -10,7 +11,7 @@ export default async function BusinessPage() {
   const insurers = await listInsurers();
 
   return (
-    <form action={requestBusinessQuotes} className="space-y-8">
+    <ActionForm action={requestBusinessQuotes} className="space-y-8">
       <section className="max-w-3xl space-y-2">
         <h1 className="text-3xl font-bold">{t("businessCta", lang)}</h1>
         <p className="text-ink-soft">
@@ -40,8 +41,8 @@ export default async function BusinessPage() {
       <section className="space-y-4 rounded-lg border border-line bg-card p-5">
         <h2 className="text-xl font-bold">{am ? "3. የድርጅቱ መረጃ" : "3. Your company"}</h2>
         <ContactFields lang={lang} business />
-        <button className="rounded-md bg-teal px-5 py-2.5 font-semibold text-white hover:bg-ink">{t("send", lang)}</button>
+        <SubmitButton label={t("send", lang)} pendingLabel={am ? "በመላክ ላይ…" : "Sending…"} />
       </section>
-    </form>
+    </ActionForm>
   );
 }
