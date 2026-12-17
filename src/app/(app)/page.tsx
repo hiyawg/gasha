@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getLang, t } from "@/lib/i18n";
 import { Card, Icon, IconTile, PageHeader, type IconName, type TileColor } from "@/components/ui";
-import { findRequest } from "./actions";
+import { findRequest } from "@/app/actions";
 
 export default async function Home() {
   const lang = await getLang();

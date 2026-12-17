@@ -20,6 +20,10 @@
   --color-error: #c4161c;
   --color-error-soft: #fdecec;
   --color-violet: #6b4fd8;
+  --color-go: #23935a;
+  --color-go-dark: #1b7a49;
+  --color-go-soft: #e4f4ea;
+  --color-funnel: #f7f7f4;
   --color-teal-tile: #0b8a8f;
   --color-orange-tile: #e0701b;
   --color-rose-tile: #d6336c;
@@ -152,4 +156,24 @@ input[type="radio"] {
 .data-table tbody tr:last-child td {
   border-bottom: 0;
 }
+}
+
+/* Each question slides in from the right. */
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.step-in {
+  animation: step-in 0.28s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .step-in {
+    animation: none;
+  }
 }

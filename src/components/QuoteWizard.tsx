@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Lang, RetailLine } from "@/lib/catalog";
-import { Icon, IconTile, type IconName } from "./ui";
+import Link from "next/link";
+import { setLang } from "@/app/actions";
+import { Icon, type IconName } from "./ui";
 
 // One question per screen, compare-site style. Answers about the car or the
 // family go to the comparison page in the URL; name and phone stay in this
@@ -34,7 +36,13 @@ const CITIES: Opt[] = ["Addis Ababa|አዲስ አበባ", "Adama|አዳማ", "Ba
   return { value: en, label: { en, am } };
 });
 
-const MAKES = ["Toyota", "Hyundai", "Suzuki", "Nissan", "Isuzu", "Mitsubishi", "Volkswagen", "Kia", "Other"];
+// Most common on Ethiopian roads first; the rest appear under "Show more" or by search.
+const MAKES = [
+  "Toyota", "Hyundai", "Suzuki", "Nissan", "Isuzu", "Mitsubishi", "Volkswagen", "Kia", "Lifan",
+  "BYD", "Mercedes-Benz", "Ford", "Honda", "Mazda", "Geely", "Peugeot", "Land Rover", "BMW",
+  "Chevrolet", "Renault", "Daewoo", "FAW", "Iveco", "Sinotruk", "Volvo", "Jeep",
+];
+const MAKES_SHOWN = 9;
 
 const MOTOR: Step[] = [
   {
@@ -171,6 +179,9 @@ export function QuoteWizard({ lang, line }: { lang: Lang; line: RetailLine }) {
   const [answers, setAnswers] = useState<Answers>({});
   const [index, setIndex] = useState(0);
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [makeQuery, setMakeQuery] = useState("");
+  const [allMakes, setAllMakes] = useState(false);
   const router = useRouter();
   const heading = useRef<HTMLHeadingElement>(null);
   const am = lang === "am";
@@ -178,9 +189,11 @@ export function QuoteWizard({ lang, line }: { lang: Lang; line: RetailLine }) {
   const steps = all.filter((s) => !s.when || s.when(answers));
   const step = steps[Math.min(index, steps.length - 1)];
   const progress = Math.round((index / steps.length) * 100);
+  const answered = valid() === "";
 
   useEffect(() => {
-    heading.current?.focus();
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }, [index]);
 
   const set = (k: string, v: string) => {
@@ -218,10 +231,16 @@ export function QuoteWizard({ lang, line }: { lang: Lang; line: RetailLine }) {
     }
   }
 
+  function go(i: number) {
+    setError("");
+    setEditing(false);
+    setIndex(Math.max(0, Math.min(i, steps.length - 1)));
+  }
+
   function next() {
     const problem = valid();
     if (problem) return setError(problem);
-    if (index < steps.length - 1) return setIndex(index + 1);
+    if (index < steps.length - 1) return go(index + 1);
     finish();
   }
 
@@ -235,49 +254,126 @@ export function QuoteWizard({ lang, line }: { lang: Lang; line: RetailLine }) {
     router.push(`/compare/${line}?${q}`);
   }
 
-  // Picking a single answer moves on by itself, like compare sites do.
+  // Picking a single answer moves on by itself, as compare sites do.
   function pick(field: string, v: string) {
     set(field, v);
-    setTimeout(() => setIndex((i) => Math.min(i + 1, steps.length - 1)), 180);
+    setTimeout(() => go(index + 1), 220);
   }
 
-  const optionCard = (selected: boolean) =>
-    `flex w-full items-center gap-3 rounded-md border-2 px-4 py-3 text-left transition-colors ${selected ? "border-brand bg-brand-soft" : "border-line bg-card hover:border-brand/60"}`;
+  const pill = (selected: boolean) =>
+    `flex min-h-16 w-full items-center gap-4 rounded-full bg-white px-6 py-3 text-left text-[17px] shadow-[0_2px_12px_rgba(20,30,50,0.08)] ring-2 transition hover:-translate-y-px hover:shadow-[0_6px_18px_rgba(20,30,50,0.12)] ${
+      selected ? "ring-go" : "ring-transparent"
+    }`;
+
+  const makes = MAKES.filter((m) => m.toLowerCase().includes(makeQuery.trim().toLowerCase()));
+  const visibleMakes = makeQuery || allMakes ? makes : makes.slice(0, MAKES_SHOWN);
 
   return (
-    <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <section className="rounded border border-line bg-card shadow-sm">
-        <div className="border-b border-line px-5 pt-4 pb-3">
-          <div className="mb-2 flex items-center justify-between text-[13px] text-ink-soft">
-            <span>{am ? `ደረጃ ${index + 1} ከ${steps.length}` : `Step ${index + 1} of ${steps.length}`}</span>
-            <span>{progress}%</span>
+    <>
+      {/* Top bar */}
+      <header className="bg-white shadow-[0_2px_10px_rgba(0,0,0,0.06)]">
+        <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-3 px-4 sm:px-8">
+          <Link href="/" className="flex items-center gap-2.5">
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-brand text-white">
+              <Icon name="shield" className="h-5 w-5" />
+            </span>
+            <span className="text-[26px] leading-none font-bold tracking-tight">
+              Gasha<span className="ml-1 text-[17px] font-semibold text-brand">ጋሻ</span>
+            </span>
+          </Link>
+          <div className="flex items-center gap-2">
+            <form action={setLang}>
+              <input type="hidden" name="lang" value={am ? "en" : "am"} />
+              <button className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 font-semibold text-ink-soft hover:bg-funnel">
+                <Icon name="globe" className="h-5 w-5" />
+                {am ? "EN" : "አማ"}
+              </button>
+            </form>
+            <button
+              type="button"
+              onClick={() => setEditing((e) => !e)}
+              aria-expanded={editing}
+              className="inline-flex h-11 items-center gap-2 rounded-full border-2 border-ink px-5 font-bold hover:bg-ink hover:text-white"
+            >
+              {am ? "መረጃ ቀይር" : "Edit info"}
+              <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+                <path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinejoin="round" />
+              </svg>
+            </button>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-[#e4e7eb]" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-            <div className="h-full rounded-full bg-brand transition-[width] duration-300" style={{ width: `${Math.max(progress, 4)}%` }} />
+        </div>
+      </header>
+
+      {editing && (
+        <div className="mx-auto mt-4 max-w-3xl px-4">
+          <div className="step-in rounded-3xl bg-white p-6 shadow-[0_8px_30px_rgba(20,30,50,0.12)]">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-lg font-bold">{am ? "እስካሁን የመለሱት" : "Your answers so far"}</h2>
+              <button type="button" onClick={() => setEditing(false)} aria-label={am ? "ዝጋ" : "Close"} className="rounded-full p-1.5 hover:bg-funnel">
+                <Icon name="close" />
+              </button>
+            </div>
+            <Summary answers={answers} lang={lang} steps={steps} current={index} onEdit={(id) => go(steps.findIndex((s) => s.id === id))} />
           </div>
+        </div>
+      )}
+
+      <main className="mx-auto max-w-[920px] px-4 pt-8 pb-16 sm:px-8">
+        <p className="flex items-center justify-center gap-2 text-center text-[17px]">
+          <Icon name="shield" className="h-5 w-5 shrink-0 text-go" />
+          <span>
+          {line === "motor"
+            ? am
+              ? <>እስከ <strong>5 መድን ድርጅቶችን</strong> በ2 ደቂቃ ውስጥ ያወዳድሩ። በነጻ።</>
+              : <>Compare up to <strong>5 insurers</strong> in about 2 minutes. Free, no obligation.</>
+            : am
+              ? <>ለቤተሰብዎ የጤና መድንን <strong>በነጻ</strong> ያወዳድሩ።</>
+              : <>Compare family health cover <strong>for free</strong>, no obligation.</>}
+          </span>
+        </p>
+        <p className="mt-1 text-center text-[13px] text-ink-faint">
+          {am ? "ሙከራ፦ ድርጅቶቹና ዋጋዎቹ ናሙናዎች ናቸው።" : "Demo: the insurers and prices are samples."}
+        </p>
+
+        {/* Progress */}
+        <div className="mx-auto mt-7 flex max-w-[620px] items-center gap-4" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label={am ? `ደረጃ ${index + 1} ከ${steps.length}` : `Step ${index + 1} of ${steps.length}`}>
+          <span className="inline-flex h-9 w-8 items-center justify-center rounded-md bg-go text-white">
+            <Icon name="list" className="h-4 w-4" />
+          </span>
+          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e2e2de]">
+            <span className="block h-full rounded-full bg-go transition-[width] duration-500 ease-out" style={{ width: `${Math.max(progress, 3)}%` }} />
+          </span>
+          <span className={`inline-flex h-9 w-8 items-center justify-center ${progress === 100 ? "text-go" : "text-go/70"}`}>
+            <Icon name="lock" className="h-7 w-7" />
+          </span>
         </div>
 
         <form
-          className="px-5 py-6 sm:px-8"
+          key={step.id}
+          className="step-in mt-9"
           onSubmit={(e) => {
             e.preventDefault();
             next();
           }}
         >
-          <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold outline-none sm:text-[26px]">
+          <h1 ref={heading} tabIndex={-1} className="text-[32px] leading-tight font-bold tracking-tight outline-none sm:text-[42px]">
             {step.title[lang]}
           </h1>
-          {step.help && <p className="mt-1 text-ink-soft">{step.help[lang]}</p>}
+          {step.help && <p className="mt-2 text-[17px] text-ink-soft">{step.help[lang]}</p>}
 
-          <div className="mt-6 max-w-2xl">
+          <div className="mt-7">
             {step.kind === "choice" && (
-              <div className={`grid gap-2 ${step.options.length > 5 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+              <div className={`grid gap-3.5 sm:grid-cols-2 ${step.options.length > 4 ? "lg:grid-cols-3" : ""}`}>
                 {step.options.map((o) => (
-                  <button type="button" key={o.value} onClick={() => pick(step.field, o.value)} className={optionCard(answers[step.field] === o.value)} aria-pressed={answers[step.field] === o.value}>
-                    {o.icon && <IconTile name={o.icon} size="sm" color={answers[step.field] === o.value ? "brand" : "navy"} />}
-                    <span>
+                  <button type="button" key={o.value} onClick={() => pick(step.field, o.value)} className={pill(answers[step.field] === o.value)} aria-pressed={answers[step.field] === o.value}>
+                    {o.icon && (
+                      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">
+                        <Icon name={o.icon} className="h-5 w-5" />
+                      </span>
+                    )}
+                    <span className="min-w-0">
                       <span className="block font-semibold">{o.label[lang]}</span>
-                      {o.hint && <span className="block text-[13px] text-ink-soft">{o.hint[lang]}</span>}
+                      {o.hint && <span className="block text-[14px] text-ink-soft">{o.hint[lang]}</span>}
                     </span>
                   </button>
                 ))}
@@ -285,24 +381,18 @@ export function QuoteWizard({ lang, line }: { lang: Lang; line: RetailLine }) {
             )}
 
             {step.kind === "multi" && (
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-3.5 sm:grid-cols-2">
                 {step.options.map((o) => {
                   const chosen = (answers[step.field] ?? "").split(",").filter(Boolean);
                   const on = chosen.includes(o.value);
                   return (
-                    <button
-                      type="button"
-                      key={o.value}
-                      aria-pressed={on}
-                      onClick={() => set(step.field, (on ? chosen.filter((c) => c !== o.value) : [...chosen, o.value]).join(","))}
-                      className={optionCard(on)}
-                    >
-                      <span className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 ${on ? "border-brand bg-brand text-white" : "border-line-strong"}`}>
+                    <button type="button" key={o.value} aria-pressed={on} onClick={() => set(step.field, (on ? chosen.filter((c) => c !== o.value) : [...chosen, o.value]).join(","))} className={pill(on)}>
+                      <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-go bg-go text-white" : "border-line-strong"}`}>
                         {on && <Icon name="check" className="h-3.5 w-3.5" />}
                       </span>
-                      <span>
+                      <span className="min-w-0">
                         <span className="block font-semibold">{o.label[lang]}</span>
-                        {o.hint && <span className="block text-[13px] text-ink-soft">{o.hint[lang]}</span>}
+                        {o.hint && <span className="block text-[14px] text-ink-soft">{o.hint[lang]}</span>}
                       </span>
                     </button>
                   );
@@ -311,78 +401,100 @@ export function QuoteWizard({ lang, line }: { lang: Lang; line: RetailLine }) {
             )}
 
             {step.kind === "number" && (
-              <div className="grid gap-3">
-                <label className="block max-w-xs">
+              <div className="grid gap-4">
+                <label className="relative block max-w-md">
                   <span className="sr-only">{step.title[lang]}</span>
-                  <span className="relative block">
-                    {step.money && <span className="absolute top-1/2 left-3 -translate-y-1/2 font-semibold text-ink-soft">{am ? "ብር" : "ETB"}</span>}
-                    <input
-                      autoFocus
-                      inputMode="numeric"
-                      placeholder={step.placeholder}
-                      value={answers[step.field] ?? ""}
-                      onChange={(e) => {
-                        const raw = e.target.value.replace(/[^\d]/g, "");
-                        set(step.field, step.money && raw ? Number(raw).toLocaleString("en-US") : raw);
-                      }}
-                      className={`h-12! text-lg! ${step.money ? "pl-12!" : ""}`}
-                    />
-                  </span>
+                  {step.money && <span className="absolute top-1/2 left-6 -translate-y-1/2 text-lg font-semibold text-ink-soft">{am ? "ብር" : "ETB"}</span>}
+                  <input
+                    autoFocus
+                    inputMode="numeric"
+                    placeholder={step.placeholder}
+                    value={answers[step.field] ?? ""}
+                    onChange={(e) => {
+                      const raw = e.target.value.replace(/[^\d]/g, "");
+                      set(step.field, step.money && raw ? Number(raw).toLocaleString("en-US") : raw);
+                    }}
+                    className={`h-16! rounded-full! border-[#d9d9d4]! bg-white! px-6! text-xl! shadow-[0_2px_12px_rgba(20,30,50,0.06)] ${step.money ? "pl-16!" : ""}`}
+                  />
                 </label>
                 {step.quick && (
-                  <div className="flex flex-wrap gap-2">
-                    {step.quick.map((n) => (
-                      <button
-                        type="button"
-                        key={n}
-                        onClick={() => set(step.field, step.money ? n.toLocaleString("en-US") : String(n))}
-                        className="rounded-full border border-line-strong px-3 py-1 text-[13px] hover:border-brand hover:text-brand"
-                      >
-                        {step.money ? n.toLocaleString("en-US") : n}
-                      </button>
-                    ))}
+                  <div className="flex flex-wrap gap-2.5">
+                    {step.quick.map((n) => {
+                      const v = step.money ? n.toLocaleString("en-US") : String(n);
+                      return (
+                        <button type="button" key={n} onClick={() => set(step.field, v)} className={`rounded-full bg-white px-5 py-2.5 font-semibold shadow-[0_2px_10px_rgba(20,30,50,0.07)] ring-2 ${answers[step.field] === v ? "ring-go" : "ring-transparent hover:ring-line-strong"}`}>
+                          {v}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
             )}
 
             {step.kind === "make" && (
-              <div className="grid gap-4">
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {MAKES.map((m) => (
-                    <button type="button" key={m} onClick={() => set("make", m)} className={optionCard(answers.make === m)} aria-pressed={answers.make === m}>
-                      <span className="font-semibold">{m === "Other" ? (am ? "ሌላ" : "Other") : m}</span>
+              <div className="grid gap-3.5">
+                <label className="relative block">
+                  <span className="sr-only">{am ? "ስሪት ይፈልጉ" : "Search car make"}</span>
+                  <Icon name="search" className="pointer-events-none absolute top-1/2 left-6 h-6 w-6 -translate-y-1/2 text-ink" />
+                  <input
+                    value={makeQuery}
+                    onChange={(e) => setMakeQuery(e.target.value)}
+                    placeholder={am ? "የመኪና ስሪት ይፈልጉ" : "Search car make"}
+                    className="h-16! rounded-full! border-[#d9d9d4]! bg-white! pr-6! pl-16! text-lg!"
+                  />
+                </label>
+                <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                  {visibleMakes.map((m) => (
+                    <button type="button" key={m} onClick={() => set("make", m)} className={pill(answers.make === m)} aria-pressed={answers.make === m}>
+                      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-funnel text-[15px] font-bold text-ink-soft">{m.slice(0, 2).toUpperCase()}</span>
+                      <span className="font-medium">{m}</span>
                     </button>
                   ))}
+                  {makes.length === 0 && (
+                    <button type="button" onClick={() => set("make", makeQuery.trim())} className={pill(answers.make === makeQuery.trim())}>
+                      <span className="font-medium">
+                        {am ? "ይህን ተጠቀም፦ " : "Use "}“{makeQuery.trim()}”
+                      </span>
+                    </button>
+                  )}
                 </div>
-                <label className="block max-w-sm">
-                  <span className="field-label">{am ? "ሞዴል (አማራጭ)፣ ለምሳሌ Corolla፣ Vitz፣ Hilux" : "Model (optional), e.g. Corolla, Vitz, Hilux"}</span>
-                  <input value={answers.model ?? ""} onChange={(e) => set("model", e.target.value)} />
-                </label>
+                {!makeQuery && !allMakes && makes.length > MAKES_SHOWN && (
+                  <button type="button" onClick={() => setAllMakes(true)} className="inline-flex h-14 items-center gap-3 justify-self-start rounded-full border-2 border-ink px-7 text-lg font-bold hover:bg-ink hover:text-white">
+                    {am ? "ተጨማሪ አሳይ" : "Show more"}
+                    <span className="text-2xl leading-none font-normal">+</span>
+                  </button>
+                )}
+                {answers.make && (
+                  <label className="step-in block max-w-md">
+                    <span className="mb-1.5 block font-semibold">{am ? `የ${answers.make} ሞዴል (አማራጭ)` : `${answers.make} model (optional)`}</span>
+                    <input value={answers.model ?? ""} onChange={(e) => set("model", e.target.value)} placeholder={am ? "ለምሳሌ Corolla፣ Vitz፣ Hilux" : "e.g. Corolla, Vitz, Hilux"} className="h-14! rounded-full! border-[#d9d9d4]! bg-white! px-6! text-lg!" />
+                  </label>
+                )}
               </div>
             )}
 
             {step.kind === "driver" && (
-              <div className="grid gap-5">
+              <div className="grid gap-7">
                 <fieldset>
-                  <legend className="mb-2 font-semibold">{am ? "የአሽከርካሪው ዕድሜ" : "Driver's age"}</legend>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <legend className="mb-3 text-lg font-semibold">{am ? "የአሽከርካሪው ዕድሜ" : "Driver's age"}</legend>
+                  <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
                     {["18-24", "25-39", "40-59", "60+"].map((v) => (
-                      <button type="button" key={v} onClick={() => set("driverAge", v)} className={optionCard(answers.driverAge === v)} aria-pressed={answers.driverAge === v}>
+                      <button type="button" key={v} onClick={() => set("driverAge", v)} className={pill(answers.driverAge === v)} aria-pressed={answers.driverAge === v}>
                         <span className="font-semibold">{v}</span>
                       </button>
                     ))}
                   </div>
                 </fieldset>
                 <fieldset>
-                  <legend className="mb-2 font-semibold">{am ? "መንጃ ፈቃድ ከያዘ ስንት ዓመት?" : "Years with a driving licence"}</legend>
-                  <div className="grid grid-cols-3 gap-2">
+                  <legend className="mb-3 text-lg font-semibold">{am ? "መንጃ ፈቃድ ከያዘ ስንት ዓመት?" : "Years with a driving licence"}</legend>
+                  <div className="grid gap-3.5 sm:grid-cols-3">
                     {[
-                      ["0-2", am ? "ከ2 ዓመት በታች" : "Under 2"],
+                      ["0-2", am ? "ከ2 ዓመት በታች" : "Under 2 years"],
                       ["2-5", am ? "2–5 ዓመት" : "2–5 years"],
-                      ["5+", am ? "ከ5 ዓመት በላይ" : "Over 5"],
+                      ["5+", am ? "ከ5 ዓመት በላይ" : "Over 5 years"],
                     ].map(([v, l]) => (
-                      <button type="button" key={v} onClick={() => set("licence", v)} className={optionCard(answers.licence === v)} aria-pressed={answers.licence === v}>
+                      <button type="button" key={v} onClick={() => set("licence", v)} className={pill(answers.licence === v)} aria-pressed={answers.licence === v}>
                         <span className="font-semibold">{l}</span>
                       </button>
                     ))}
@@ -392,38 +504,45 @@ export function QuoteWizard({ lang, line }: { lang: Lang; line: RetailLine }) {
             )}
 
             {step.kind === "ages" && (
-              <div className="grid max-w-md gap-4 sm:grid-cols-2">
+              <div className="grid max-w-2xl gap-5 sm:grid-cols-2">
                 <label className="block">
-                  <span className="field-label">{am ? "የእርስዎ ዕድሜ" : "Your age"}</span>
-                  <input autoFocus inputMode="numeric" value={answers.age ?? ""} onChange={(e) => set("age", e.target.value.replace(/\D/g, ""))} className="h-12! text-lg!" />
+                  <span className="mb-1.5 block font-semibold">{am ? "የእርስዎ ዕድሜ" : "Your age"}</span>
+                  <input autoFocus inputMode="numeric" value={answers.age ?? ""} onChange={(e) => set("age", e.target.value.replace(/\D/g, ""))} className="h-16! rounded-full! border-[#d9d9d4]! bg-white! px-6! text-xl!" />
                 </label>
                 {(answers.who === "couple" || answers.who === "family") && (
                   <label className="block">
-                    <span className="field-label">{am ? "የአጋርዎ ዕድሜ" : "Your partner's age"}</span>
-                    <input inputMode="numeric" value={answers.partnerAge ?? ""} onChange={(e) => set("partnerAge", e.target.value.replace(/\D/g, ""))} className="h-12! text-lg!" />
+                    <span className="mb-1.5 block font-semibold">{am ? "የአጋርዎ ዕድሜ" : "Your partner's age"}</span>
+                    <input inputMode="numeric" value={answers.partnerAge ?? ""} onChange={(e) => set("partnerAge", e.target.value.replace(/\D/g, ""))} className="h-16! rounded-full! border-[#d9d9d4]! bg-white! px-6! text-xl!" />
                   </label>
                 )}
               </div>
             )}
 
             {step.kind === "contact" && (
-              <div className="grid max-w-lg gap-4">
-                <p className="text-ink-soft">
+              <div className="grid max-w-xl gap-5">
+                <p className="text-[17px] text-ink-soft">
                   {am
                     ? "ቀጥሎ ንፅፅሩን ያያሉ። ይህ መረጃ የሚላከው ከንፅፅሩ በኋላ ዋጋ ሲጠይቁ ለመረጧቸው ድርጅቶች ብቻ ነው።"
-                    : "Next you'll see the comparison. These details are only sent when you ask the insurers you pick for a quote."}
+                    : "Next you'll see your comparison. These details are only sent when you ask the insurers you pick for a quote."}
                 </p>
                 <label className="block">
-                  <span className="field-label">{am ? "ሙሉ ስም" : "Full name"}</span>
-                  <input autoFocus autoComplete="name" value={answers.name ?? ""} onChange={(e) => set("name", e.target.value)} />
+                  <span className="mb-1.5 block font-semibold">{am ? "ሙሉ ስም" : "Full name"}</span>
+                  <input autoFocus autoComplete="name" value={answers.name ?? ""} onChange={(e) => set("name", e.target.value)} className="h-16! rounded-full! border-[#d9d9d4]! bg-white! px-6! text-lg!" />
                 </label>
                 <label className="block">
-                  <span className="field-label">{am ? "ስልክ (ቴሌብር / ዋትስአፕ)" : "Phone (telebirr / WhatsApp)"}</span>
-                  <input inputMode="tel" autoComplete="tel" placeholder="09__ ___ ___" value={answers.phone ?? ""} onChange={(e) => set("phone", e.target.value)} />
+                  <span className="mb-1.5 block font-semibold">{am ? "ስልክ (ቴሌብር / ዋትስአፕ)" : "Phone (telebirr / WhatsApp)"}</span>
+                  <input inputMode="tel" autoComplete="tel" placeholder="09__ ___ ___" value={answers.phone ?? ""} onChange={(e) => set("phone", e.target.value)} className="h-16! rounded-full! border-[#d9d9d4]! bg-white! px-6! text-lg!" />
                 </label>
               </div>
             )}
           </div>
+
+          {step.why && (
+            <p className="mt-5 flex items-start gap-2 text-[15px] text-ink-soft">
+              <Icon name="info" className="mt-0.5 h-4 w-4 shrink-0" />
+              {step.why[lang]}
+            </p>
+          )}
 
           {error && (
             <p role="alert" className="mt-4 flex items-center gap-2 font-semibold text-error">
@@ -432,40 +551,37 @@ export function QuoteWizard({ lang, line }: { lang: Lang; line: RetailLine }) {
             </p>
           )}
 
-          <div className="mt-8 flex items-center justify-between gap-3 border-t border-line pt-4">
-            <button type="button" onClick={() => (setError(""), setIndex(Math.max(0, index - 1)))} disabled={index === 0} className="btn">
-              ← {am ? "ተመለስ" : "Back"}
-            </button>
-            <button type="submit" className="btn btn-brand min-w-40">
-              {index === steps.length - 1 ? (am ? "ንፅፅሩን አሳይ" : "See my comparison") : am ? "ቀጥል →" : "Continue →"}
+          <div className="mt-12 flex items-center justify-between gap-3">
+            {index > 0 ? (
+              <button type="button" onClick={() => go(index - 1)} className="inline-flex h-14 items-center gap-2 rounded-full px-4 text-lg font-bold text-ink-soft hover:text-ink">
+                <span aria-hidden="true">←</span> {am ? "ተመለስ" : "Back"}
+              </button>
+            ) : (
+              <span />
+            )}
+            <button
+              type="submit"
+              aria-disabled={!answered}
+              className={`inline-flex h-16 min-w-44 items-center justify-center gap-3 rounded-full px-9 text-xl font-bold text-white transition-colors ${answered ? "bg-go hover:bg-go-dark" : "bg-go/35"}`}
+            >
+              {index === steps.length - 1 ? (am ? "ንፅፅሩን አሳይ" : "See my comparison") : am ? "ቀጥል" : "Next"}
+              <span aria-hidden="true">→</span>
             </button>
           </div>
         </form>
-      </section>
+      </main>
 
-      <aside className="grid gap-3">
-        {step.why && (
-          <div className="rounded border border-line bg-card p-4 shadow-sm">
-            <p className="mb-1 flex items-center gap-2 font-bold">
-              <Icon name="info" className="h-4 w-4 text-brand" />
-              {am ? "ለምን እንጠይቃለን" : "Why we ask"}
-            </p>
-            <p className="text-ink-soft">{step.why[lang]}</p>
-          </div>
-        )}
-        <div className="rounded border border-line bg-card p-4 shadow-sm">
-          <p className="mb-2 font-bold">{am ? "እስካሁን የመለሱት" : "Your answers so far"}</p>
-          <Summary answers={answers} lang={lang} onEdit={(id) => setIndex(steps.findIndex((s) => s.id === id))} steps={steps} current={index} />
-        </div>
-      </aside>
-    </div>
+      <footer className="mx-auto max-w-[920px] border-t border-[#e2e2de] px-4 py-6 text-center text-[13px] text-ink-faint">
+        © 2026 Gasha · {am ? "በኢትዮጵያ ፈቃድ ያላቸው መድን ድርጅቶችን ያወዳድሩ" : "Compare licensed insurers in Ethiopia"}
+      </footer>
+    </>
   );
 }
 
 function Summary({ answers, lang, steps, current, onEdit }: { answers: Answers; lang: Lang; steps: Step[]; current: number; onEdit: (id: string) => void }) {
   const am = lang === "am";
   const done = steps.slice(0, current).filter((s) => s.kind !== "contact");
-  if (done.length === 0) return <p className="text-[13px] text-ink-soft">{am ? "መልሶችዎ እዚህ ይታያሉ።" : "Your answers appear here as you go."}</p>;
+  if (done.length === 0) return <p className="text-ink-soft">{am ? "መልሶችዎ እዚህ ይታያሉ።" : "Your answers appear here as you go."}</p>;
   const describe = (s: Step): string => {
     const a = answers;
     switch (s.kind) {
@@ -492,14 +608,14 @@ function Summary({ answers, lang, steps, current, onEdit }: { answers: Answers; 
     }
   };
   return (
-    <ul className="grid gap-2 text-[13px]">
+    <ul className="grid gap-1 sm:grid-cols-2 sm:gap-x-6">
       {done.map((s) => (
-        <li key={s.id} className="flex items-start justify-between gap-2 border-b border-line pb-2 last:border-0">
+        <li key={s.id} className="flex items-start justify-between gap-3 border-b border-[#ececea] py-2.5">
           <span className="min-w-0">
-            <span className="block text-ink-soft">{s.title[lang]}</span>
+            <span className="block text-[13px] text-ink-soft">{s.title[lang]}</span>
             <span className="block font-semibold">{describe(s)}</span>
           </span>
-          <button type="button" onClick={() => onEdit(s.id)} className="shrink-0 text-brand hover:underline">
+          <button type="button" onClick={() => onEdit(s.id)} className="shrink-0 font-semibold text-brand hover:underline">
             {am ? "ቀይር" : "Edit"}
           </button>
         </li>
